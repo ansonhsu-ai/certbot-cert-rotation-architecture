@@ -100,9 +100,9 @@
   .btn[aria-pressed="true"]{background:var(--teal);border-color:var(--teal);color:#fff}
   @media (prefers-color-scheme: dark){ .btn[aria-pressed="true"]{color:#06231f} }
   .btn.warn[aria-pressed="true"]{background:var(--amber);border-color:var(--amber);color:#fff}
-  #stage{position:relative;height:min(66vh,620px);min-height:440px;background:var(--stage);touch-action:pan-y}
+  #stage{position:relative;height:min(82vh,760px);min-height:600px;background:var(--stage);touch-action:pan-y}
   #stage canvas{display:block;width:100%;height:100%}
-  .stage-hint{position:absolute;left:12px;top:10px;z-index:3;color:#cfe3f2;font-size:14.5px;
+  .stage-hint{position:absolute;left:12px;bottom:10px;z-index:3;color:#cfe3f2;font-size:14.5px;
     background:rgba(8,18,30,.62);padding:5px 12px;border-radius:999px;pointer-events:none}
   .stage-tools{display:flex;gap:8px;flex-wrap:wrap;padding:0 16px 12px;background:var(--panel2)}
   .tool{min-width:44px;min-height:44px;padding:6px 14px;border-radius:10px;font-size:16px;font-weight:700;
@@ -189,7 +189,7 @@
   footer{margin-top:36px;padding-top:16px;border-top:1px solid var(--line);
     font-size:15px;color:var(--muted)}
   @media (max-width:640px){
-    #stage{height:min(56vh,480px);min-height:360px}
+    #stage{height:min(82vh,720px);min-height:560px}
     .stage-head{padding:10px 12px 8px}
     .stage-head h2{font-size:20px}
     .ca-switch{flex:1 1 100%;flex-direction:column}
@@ -254,7 +254,7 @@
       <div id="gl-fallback">此裝置無法啟動 WebGL 3D 場景。下方節點按鈕、流程步驟與清單仍可完整閱讀。</div>
       <div id="node-pop" role="status"></div>
     </div>
-    <div class="zone-legend"><b>分區圖例：</b><span class="sw" style="background:#1d3d63"></span>公開網路（CA 與公開 DNS）<span class="sw" style="background:#0f3d3a"></span>控制區 Mac Mini（私鑰只留在這裡）<span class="sw" style="background:#3d2c17"></span>內網設備區（不支援 ACME）；黃色虛線框為「私鑰安全邊界」，私鑰不離開控制區。</div>
+    <div class="zone-legend"><b>四層架構（由上到下）：</b><span class="sw" style="background:#1c3a5e"></span>第 1 層 公開網路・申請<span class="sw" style="background:#0e3a36"></span>第 2 層 控制中心・Mac Mini<span class="sw" style="background:#3b2a1a"></span>第 3 層 執行置換<span class="sw" style="background:#3a2230"></span>第 4 層 內網設備・驗證；連線編號 1–7 對應下方 7 步流程，黃色虛線框只框住「憑證保管與轉格式」，私鑰不離開 Mac Mini。</div>
     <div class="caption" aria-live="polite">
       <div class="step-no" id="cap-no">1</div>
       <p><span class="cap-title" id="cap-title"></span><br><span id="cap-text"></span></p>
@@ -384,7 +384,7 @@ var reduced = window.matchMedia && window.matchMedia("(prefers-reduced-motion: r
 /* ================= data ================= */
 var TAG = { fact:"文件事實", suggest:"架構建議", pending:"待確認" };
 var NODES = {
-  mac:{ name:"Mac Mini 控制中心", sub:"Certbot + 排程", color:0x2dd4bf, css:"#0b8577", pos:[-1.7,0.1], tag:"suggest",
+  mac:{ name:"Mac Mini 控制中心", sub:"控制中心主機", color:0x2dd4bf, css:"#0b8577", pos:[0,4.0], tag:"suggest",
     summary:"整套自動化的中樞：Certbot 在這裡申請與續期憑證，排程在這裡觸發後續置換。設備本身不需要支援 ACME。",
     bullets:[
       "Certbot 以 <code>certonly</code> 模式取得憑證，不直接改設備設定（文件事實：可在目標設備以外的機器執行）。",
@@ -392,7 +392,15 @@ var NODES = {
       "Certbot 支援 macOS，但官方重心在 Linux／BSD，升級前先在測試環境驗證（文件事實）。",
       "這台機器持有所有私鑰，必須放在私鑰安全邊界內：磁碟加密、最小權限帳號、不對外開放服務。"
     ]},
-  le:{ name:"Let's Encrypt", sub:"ACME · DV 憑證", color:0x34d399, css:"#059669", pos:[-3.1,-3.6], tag:"fact",
+  certbot:{ name:"Certbot", sub:"ACME 用戶端", color:0x2dd4bf, css:"#0b8577", pos:[0,1.55], tag:"suggest",
+    summary:"Mac Mini 上的 ACME 用戶端：向所選 CA 申請／續期憑證，並以 DNS-01 完成網域驗證。它是 Mac Mini 控制中心的子元件，與排程、憑證保管同屬第 2 層。",
+    bullets:[
+      "以 <code>certonly</code> 模式在控制中心取得憑證，不需要跑在目標設備上（文件事實）。",
+      "分支 A 預設連 Let's Encrypt；分支 B 用 <code>--server</code> 指向 TWCA 的 ACME 目錄，目錄網址與帳號綁定待向 TWCA 確認。",
+      "DNS-01 由 Certbot 外掛或驗證 hook 在公開 DNS 新增 TXT 記錄，驗證後刪除。",
+      "取得憑證後交給「憑證保管與轉格式」轉成各設備格式，再由 Codex 經 SSH 置換。"
+    ]},
+  le:{ name:"Let's Encrypt", sub:"ACME · DV 憑證", color:0x34d399, css:"#059669", pos:[-1.8,6.85], tag:"fact",
     summary:"分支 A：Certbot 預設的 ACME 伺服器。只核發 DV 憑證，單張可用 SAN 涵蓋多個名稱。",
     bullets:[
       "FQDN 必須是公開網域下的名稱，如 <code>helpdesk.company.com</code>；<code>.lan</code>／<code>.local</code>／短主機名不核發。",
@@ -400,7 +408,7 @@ var NODES = {
       "申請的內部名稱會出現在公開 CT 記錄；不想暴露就用萬用字元 <code>*.company.com</code>。",
       "有效期：現行 90 天 → 2027-02-10 起 64 天 → 2028-02-16 起 45 天。"
     ]},
-  twca:{ name:"TWCA", sub:"ACME · 待向 TWCA 確認", color:0xf59e0b, css:"#b45309", pos:[0.3,-3.6], tag:"pending",
+  twca:{ name:"TWCA", sub:"ACME · 待向 TWCA 確認", color:0xf59e0b, css:"#b45309", pos:[-1.8,6.85], tag:"pending",
     summary:"分支 B：Certbot 理論上可用 <code>--server</code> 指向 TWCA 的 ACME 目錄，但文件未查到 TWCA 官方 Certbot 設定，細節待向 TWCA 確認，不要先假設可用。",
     bullets:[
       "待確認：ACME 目錄網址、帳號綁定方式（商業 CA 常需事先註冊帳號或金鑰）、支援的驗證方式。",
@@ -408,7 +416,7 @@ var NODES = {
       "文件事實：TWCA 已支援 ACME 協定，並提供 MSSLAgent 協助導入自動化。",
       "參考做法：台灣政府 GTLSCA 就是用 Certbot 加 <code>--server</code> 對接其 ACME 伺服器。"
     ]},
-  dns:{ name:"公開 DNS", sub:"DNS-01 TXT 驗證", color:0x60a5fa, css:"#2563a8", pos:[-5.9,-2.9], tag:"fact",
+  dns:{ name:"公開 DNS", sub:"DNS-01 TXT 驗證", color:0x60a5fa, css:"#2563a8", pos:[1.8,6.85], tag:"fact",
     summary:"DNS-01 驗證在公開 DNS 區域新增 TXT 記錄，證明你控制該網域。內網設備與萬用字元憑證都靠它。",
     bullets:[
       "DNS-01 是取得萬用字元憑證的唯一方式。",
@@ -416,7 +424,7 @@ var NODES = {
       "驗證完成後自動刪除 TXT，避免殘留記錄。",
       "待確認：公司 DNS 服務商是否提供 API 可自動增刪 TXT。"
     ]},
-  schedule:{ name:"排程 launchd", sub:"每日檢查 · 提前 30 天", color:0x93b8d8, css:"#4c7bab", pos:[-4.9,1.5], tag:"suggest",
+  schedule:{ name:"排程 launchd", sub:"每日檢查 · 提前 30 天", color:0x93b8d8, css:"#4c7bab", pos:[-3.4,1.55], tag:"suggest",
     summary:"排程是避免過期的第一道防線：不用等到期，每天檢查，提早動作。",
     bullets:[
       "每日執行：檢查每張憑證剩餘天數，剩餘 30 天（可調）就觸發續期與置換。",
@@ -424,7 +432,7 @@ var NODES = {
       "每次執行寫入紀錄：時間、憑證名稱、新到期日、各設備置換結果。",
       "Mac Mini 需保持開機與網路暢通；睡眠設定要關閉或排程喚醒。"
     ]},
-  codex:{ name:"Codex + KOPSPTY", sub:"SSH 置換執行者", color:0xfb923c, css:"#c2410c", pos:[-1.8,3.2], tag:"suggest",
+  codex:{ name:"Codex + KOPSPTY", sub:"SSH 置換執行者", color:0xfb923c, css:"#c2410c", pos:[0,-1.35], tag:"suggest",
     summary:"排程觸發後，由 Mac Mini 上的 Codex 使用 KOPSPTY 終端機，經 SSH 連到目標設備執行憑證置換。",
     bullets:[
       "每台設備一份置換腳本：備份舊憑證 → 上傳新憑證 → 匯入 → 重載服務 → 驗證。",
@@ -432,7 +440,7 @@ var NODES = {
       "待確認：Codex 與 KOPSPTY 能否被排程非互動觸發並回報成敗；若不能，改由 launchd 直接跑腳本，Codex 只做監看與異常修復。",
       "任何一步失敗就還原舊憑證並告警，不讓設備停在半套狀態。"
     ]},
-  vault:{ name:"憑證保管與轉格式", sub:"PEM / PFX · 私鑰邊界", color:0xfbbf24, css:"#b45309", pos:[1.6,0.8], tag:"suggest",
+  vault:{ name:"憑證保管與轉格式", sub:"PEM / PFX · 私鑰邊界", color:0xfbbf24, css:"#b45309", pos:[3.4,1.55], tag:"suggest",
     summary:"取得憑證後依各設備格式轉換：憑證本體、中繼鏈與私鑰打包成 PEM 或 PFX，再經 SSH 推送。",
     bullets:[
       "匯入時要含中繼憑證鏈，否則部分用戶端會驗證失敗（文件事實）。",
@@ -440,28 +448,28 @@ var NODES = {
       "私鑰只留在 Mac Mini 安全邊界內：檔案權限 600、不進版控、不放共用資料夾、傳輸全程走 SSH 加密。",
       "保留上一版憑證備份，置換失敗可立即還原。"
     ]},
-  firewall:{ name:"防火牆", sub:"不支援 ACME 的設備", color:0xf87171, css:"#b91c1c", pos:[5.0,-1.3], tag:"suggest",
+  firewall:{ name:"防火牆", sub:"不支援 ACME 的設備", color:0xf87171, css:"#b91c1c", pos:[-4.2,-4.25], tag:"suggest",
     summary:"目標設備之一：本身不跑 ACME，由控制中心經 SSH 置換管理介面／VPN 用的憑證。",
     bullets:[
       "置換後重載管理服務，並從外部驗證新憑證的到期日與名稱。",
       "待確認：該型號匯入格式（PEM／PFX）、是否需重開機、還原方式。",
       "避開尖峰時段排程置換，失敗自動還原舊憑證。"
     ]},
-  server:{ name:"內網伺服器", sub:"私有 IP · 公開 FQDN", color:0x7dd3fc, css:"#0369a1", pos:[5.6,0.9], tag:"fact",
+  server:{ name:"內網伺服器", sub:"私有 IP · 公開 FQDN", color:0x7dd3fc, css:"#0369a1", pos:[-1.4,-4.25], tag:"fact",
     summary:"FQDN 是公開網域名稱、解析到私有 IP 的內網伺服器，DNS-01 一樣可以核發憑證。",
     bullets:[
       "Let's Encrypt 不在意網站是內網還是外網，只要是公開後綴的有效 FQDN。",
       "憑證由控制中心推送，伺服器上重載 Web 服務後生效。",
       "驗證方式：連線檢查憑證到期日、SAN 名稱與中繼鏈完整性。"
     ]},
-  network:{ name:"網路設備", sub:"交換器 / AP 控制器等", color:0xa5b4fc, css:"#4f46e5", pos:[4.8,3.1], tag:"suggest",
+  network:{ name:"網路設備", sub:"交換器 / AP 控制器等", color:0xa5b4fc, css:"#4f46e5", pos:[1.4,-4.25], tag:"suggest",
     summary:"交換器、無線控制器等管理介面憑證，同樣由控制中心統一置換，避免逐台手動更新。",
     bullets:[
       "設備越多，手動更新越容易漏；統一排程推送是主要價值。",
       "待確認：每種型號的匯入指令、格式與重載方式，先在一台測試設備驗證再推廣。",
       "若設備完全無法自動匯入，文件建議的替代方案：前面放反向代理處理 TLS，或改用內部 CA／付費憑證。"
     ]},
-  alert:{ name:"驗證、紀錄與告警", sub:"生效確認 · 失敗通知", color:0xfb7185, css:"#be123c", pos:[1.8,3.4], tag:"suggest",
+  alert:{ name:"驗證、紀錄與告警", sub:"生效確認 · 失敗通知", color:0xfb7185, css:"#be123c", pos:[4.2,-4.25], tag:"suggest",
     summary:"置換完成不算結束：要驗證新憑證真的生效，失敗要立刻有人知道。",
     bullets:[
       "逐台驗證：新憑證到期日、名稱（SAN）、中繼鏈，確認服務正常回應。",
@@ -470,10 +478,10 @@ var NODES = {
       "另設到期巡檢：任何憑證剩餘天數低於門檻且未成功續期，持續告警直到處理完。"
     ]}
 };
-var NODE_ORDER = ["mac","schedule","le","twca","dns","vault","codex","firewall","server","network","alert"];
+var NODE_ORDER = ["mac","certbot","schedule","le","twca","dns","vault","codex","firewall","server","network","alert"];
 var NODE_GROUPS = [
   { title:"公開網路", ids:["le","twca","dns"] },
-  { title:"控制區（Mac Mini）", ids:["schedule","mac","vault","codex","alert"] },
+  { title:"控制區（Mac Mini）", ids:["mac","certbot","schedule","vault","codex","alert"] },
   { title:"內網設備區", ids:["firewall","server","network"] }
 ];
 /* deep link: #node=twca / #step=3 */
@@ -505,17 +513,17 @@ function showNodePop(id){
 }
 
 var STEPS = [
-  { title:"排程檢查到期日", nodes:["schedule","mac"],
+  { title:"排程檢查到期日", nodes:["schedule","certbot","mac"],
     text:"launchd 每日檢查所有憑證剩餘天數；剩餘 30 天就啟動續期，留足重試與處理時間，不等到期才動作。" },
-  { title:"ACME 申請／續期", nodes:["mac","le"],
+  { title:"ACME 申請／續期", nodes:["certbot","le"],
     text:"Certbot 經 ACME 向所選 CA 申請或續期。分支 A 是 Let's Encrypt；分支 B 是 TWCA，目錄網址與帳號綁定待向 TWCA 確認。" },
-  { title:"DNS-01 TXT 驗證", nodes:["mac","dns","le"],
+  { title:"DNS-01 TXT 驗證", nodes:["certbot","dns","le"],
     text:"Certbot 外掛或驗證 hook 在公開 DNS 自動新增 TXT 記錄，CA 查詢確認後核發，驗證後刪除 TXT。內網設備與萬用字元憑證都走這條路。" },
-  { title:"取得憑證並轉格式", nodes:["vault","mac"],
+  { title:"取得憑證並轉格式", nodes:["vault","le"],
     text:"憑證（含中繼鏈）與私鑰依各設備需求轉成 PEM／PFX，存放在 Mac Mini 私鑰安全邊界內，並備份舊版供還原。" },
   { title:"SSH 置換到設備", nodes:["codex","firewall","server","network"],
     text:"排程觸發 Codex 經 KOPSPTY 以 SSH 連到防火牆、伺服器、網路設備：備份舊憑證、上傳新憑證、匯入並重載服務。" },
-  { title:"驗證新憑證生效", nodes:["server","alert"],
+  { title:"驗證新憑證生效", nodes:["network","alert","server"],
     text:"逐台連線檢查新憑證到期日、SAN 名稱與中繼鏈，確認服務正常；異常就還原舊憑證。" },
   { title:"紀錄與告警", nodes:["alert","mac"],
     text:"全程寫入紀錄；任何步驟失敗立即告警並隔日重試。目標是憑證永遠在到期前完成置換，不再手動追到期日。" }
@@ -655,6 +663,7 @@ caLe.addEventListener("click", function(){ setBranch("le"); });
 caTwca.addEventListener("click", function(){ setBranch("twca"); });
 
 function selectNode(id, stopPlay, updateHash){
+  if((id === "le" || id === "twca") && caBranch !== id){ setBranch(id); return; }
   selectedId = id;
   renderDetail(id);
   if(stopPlay && playing) setPlaying(false);
@@ -668,7 +677,7 @@ window.addEventListener("hashchange", function(){
   if(m2){ var n = parseInt(m2[1],10); if(n>=1 && n<=7){ setPlaying(false); showStep(n-1, true); } }
 });
 function highlightNodes(ids){
-  if(window.__highlight3D) window.__highlight3D(ids);
+  if(window.__highlight3D) window.__highlight3D(ids, curStep);
 }
 selectedId = initNode || "mac";
 renderDetail(selectedId);
@@ -700,37 +709,76 @@ renderer.toneMappingExposure = 1.12;
 renderer.domElement.setAttribute("tabindex", "0");
 renderer.domElement.setAttribute("role", "img");
 renderer.domElement.setAttribute("aria-label",
-  "3D 架構場景：公開網路、控制區 Mac Mini、內網設備區三個分區與 11 個節點。用方向鍵旋轉、加號減號縮放；完整說明請用下方節點清單按鈕。");
+  "3D 架構場景：由上到下四層——公開網路・申請、控制中心・Mac Mini、執行置換、內網設備・驗證，共 12 個節點，連線編號 1 到 7 對應 7 步流程。用方向鍵旋轉、加號減號縮放；完整說明請用下方節點清單按鈕。");
 stage.insertBefore(renderer.domElement, stage.firstChild);
 
 var scene = new THREE.Scene();
-var world = new THREE.Group();
-scene.add(world);
 scene.background = new THREE.Color(0x0d1826);
-scene.fog = new THREE.Fog(0x0d1826, 26, 46);
 
 var camera = new THREE.PerspectiveCamera(42, 1, 0.1, 120);
-var target = new THREE.Vector3(0, 0.55, 0);
-var theta = defaultTheta(), phi = defaultPhi(), radius = 16.5;
+var target = new THREE.Vector3(0, 1.6, 0);
+var theta = 0, phi = 1.4, radius = 21;
 var thetaT = theta, phiT = phi, radiusT = radius;
-var autoRot = false;
+var autoRot = false, autoDir = 1;
+var currentBranch = "le";
+var activeStep = 0;
+var highlighted = {};
 
-function stageAspect(){
-  return stage.clientWidth / Math.max(stage.clientHeight,1);
+/* ---------- layered layout: four horizontal bands, top to bottom ----------
+   Layer 1 公開網路・申請   CA (LE/TWCA same slot) + 公開 DNS
+   Layer 2 控制中心・Mac Mini  Mac Mini (large, centred) over a row of
+                              排程 launchd / Certbot / 憑證保管與轉格式
+   Layer 3 執行置換         Codex + KOPSPTY centred
+   Layer 4 內網設備・驗證   防火牆 / 內網伺服器 / 網路設備 / 驗證、紀錄與告警 */
+var BASE_X = { le:-1.8, twca:-1.8, dns:1.8, mac:0, schedule:-3.4, certbot:0,
+               vault:3.4, codex:0, firewall:-4.2, server:-1.4, network:1.4, alert:4.2 };
+var NODE_LAYER = { le:0, twca:0, dns:0, mac:1, schedule:1, certbot:1, vault:1,
+                   codex:2, firewall:3, server:3, network:3, alert:3 };
+var NODE_ROW = { le:"l1", twca:"l1", dns:"l1", mac:"mac", schedule:"sub",
+                 certbot:"sub", vault:"sub", codex:"codex",
+                 firewall:"dev", server:"dev", network:"dev", alert:"dev" };
+var LAYERS = [
+  { name:"第 1 層　公開網路・申請", short:"第 1 層・公開網路", color:0x1c3a5e, css:"#60a5fa" },
+  { name:"第 2 層　控制中心・Mac Mini", short:"第 2 層・控制中心", color:0x0e3a36, css:"#2dd4bf" },
+  { name:"第 3 層　執行置換", short:"第 3 層・執行置換", color:0x3b2a1a, css:"#fb923c" },
+  { name:"第 4 層　內網設備・驗證", short:"第 4 層・內網設備", color:0x3a2230, css:"#fb7185" }
+];
+var STEP_LAYERS = [[1],[0,1],[0,1],[1],[2,3],[3],[1,3]];
+var LAYOUTS = {
+  desktop:{ narrow:false, xScale:1.3, nodeScale:0.95, macScale:1.08,
+    labelW:3.0, labelH:0.82, labelY:-0.56, bandHalfW:7.05, targetY:1.65, halfW:9.4, halfH:8.35,
+    shelves:{ l1:6.85, mac:4.0, sub:1.55, codex:-1.35, dev:-4.25 },
+    bands:[{y0:5.95,y1:8.8},{y0:0.75,y1:5.8},{y0:-2.15,y1:0.5},{y0:-5.05,y1:-2.3}] },
+  mobile:{ narrow:true, xScale:0.82, nodeScale:0.76, macScale:0.94,
+    labelW:2.32, labelH:1.0, labelY:-0.62, bandHalfW:7.05, targetY:1.35, halfW:4.95, halfH:8.6,
+    shelves:{ l1:7.15, mac:4.1, sub:1.45, codex:-1.55, dev:-4.7 },
+    bands:[{y0:5.9,y1:9.05},{y0:0.2,y1:5.8},{y0:-2.8,y1:0.0},{y0:-5.85,y1:-2.95}] }
+};
+var layout = LAYOUTS.desktop;
+function nodeX(id){ return BASE_X[id] * layout.xScale; }
+function nodeY(id){ return layout.shelves[NODE_ROW[id]]; }
+function nodeScale(id){
+  if(id === "mac") return layout.macScale;
+  if(id === "firewall") return layout.nodeScale * 0.92;
+  return layout.nodeScale;
 }
+
+function stageAspect(){ return stage.clientWidth / Math.max(stage.clientHeight, 1); }
 function defaultRadius(){
   var aspect = stageAspect();
-  var halfW = aspect < 0.9 ? 6.6 : 7.5;
-  var halfH = aspect < 0.9 ? 5.0 : 4.35;
-  var tan = Math.tan(THREE.MathUtils.degToRad(camera.fov/2));
-  var r = Math.max(halfH/tan, halfW/(tan*aspect));
-  return Math.max(11.8, Math.min(32, r));
+  var tan = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2));
+  var r = Math.max(layout.halfH / tan, layout.halfW / (tan * aspect));
+  return Math.max(12, Math.min(34, r));
 }
-function defaultPhi(){ return stageAspect() < 0.9 ? 0.94 : 1.02; }
-function defaultTheta(){ return stageAspect() < 0.9 ? 0 : -0.22; }
+function clampView(){
+  thetaT = Math.max(-0.7, Math.min(0.7, thetaT));
+  phiT = Math.max(0.92, Math.min(1.5, phiT));
+  radiusT = Math.max(10, Math.min(34, radiusT));
+}
 function applyCamera(){
-  phi = Math.max(0.35, Math.min(1.35, phi));
-  radius = Math.max(9, Math.min(30, radius));
+  phi = Math.max(0.92, Math.min(1.5, phi));
+  theta = Math.max(-0.75, Math.min(0.75, theta));
+  radius = Math.max(10, Math.min(34, radius));
   camera.position.set(
     target.x + radius * Math.sin(phi) * Math.sin(theta),
     target.y + radius * Math.cos(phi),
@@ -738,65 +786,33 @@ function applyCamera(){
   );
   camera.lookAt(target);
 }
-var lastNarrow = null, lastAspect = 0, loadTime = Date.now();
-function resize(){
-  var w = stage.clientWidth, h = stage.clientHeight;
-  renderer.setSize(w, h);
-  camera.aspect = w / Math.max(h,1);
-  camera.updateProjectionMatrix();
-  var narrow = camera.aspect < 0.9;
-  /* narrow screens: rotate the whole layout 90 degrees so the flow runs
-     bottom-to-top and every label fits the phone width */
-  world.rotation.y = narrow ? Math.PI/2 : 0;
-  world.scale.x = narrow ? 0.92 : 1;
-  var lf = narrow ? 1.38 : 1.18;
-  labelSprites.forEach(function(sp){
-    var b = sp.userData.baseScale || 1;
-    var f = (narrow && sp.userData.boundaryLabel) ? 0.95 : lf;
-    sp.scale.set(2.55*b*f, 0.80*b*f, 1);
-    if(sp.userData.zoneLabel && !sp.userData.boundaryLabel) sp.visible = !narrow;
-    if(sp.userData.boundaryLabel) sp.visible = true;
-  });
-  if(lastNarrow !== narrow){
-    labelSprites.forEach(function(sp){ drawLabel(sp, !narrow); });
-  }
-  if(lastNarrow !== narrow ||
-     (Math.abs(camera.aspect - lastAspect) > 0.04 && Date.now() - loadTime < 3000)){
-    lastNarrow = narrow;
-    radiusT = defaultRadius();
-    phiT = defaultPhi();
-    thetaT = defaultTheta();
-    /* snap, so a viewport change never shows a half-moved camera */
-    theta = thetaT; phi = phiT; radius = radiusT;
-  }
-  lastAspect = camera.aspect;
+function resetCamera(snap){
+  thetaT = 0; phiT = 1.4; radiusT = defaultRadius();
+  target.y = layout.targetY;
+  if(snap){ theta = thetaT; phi = phiT; radius = radiusT; }
 }
-window.addEventListener("resize", resize);
 
-/* lights */
-world.add(new THREE.HemisphereLight(0xbfe0ff, 0x1a2a3a, 0.95));
-var key = new THREE.DirectionalLight(0xffffff, 2.0);
-key.position.set(8, 14, 7);
+/* lights: flat, even, no decorative glow */
+scene.add(new THREE.HemisphereLight(0xd6e8f8, 0x22344a, 1.05));
+var key = new THREE.DirectionalLight(0xffffff, 1.9);
+key.position.set(6, 12, 14);
 key.castShadow = true;
 key.shadow.mapSize.set(2048, 2048);
-key.shadow.camera.left = -11; key.shadow.camera.right = 11;
-key.shadow.camera.top = 11; key.shadow.camera.bottom = -11;
-world.add(key);
-var rim = new THREE.DirectionalLight(0x66d9ff, 0.7);
-rim.position.set(-10, 6, -8);
-world.add(rim);
+key.shadow.camera.left = -9; key.shadow.camera.right = 9;
+key.shadow.camera.top = 11; key.shadow.camera.bottom = -8;
+key.shadow.radius = 4;
+scene.add(key);
+var fill = new THREE.DirectionalLight(0x9fc4e8, 0.45);
+fill.position.set(-8, 4, 10);
+scene.add(fill);
 
 /* helpers */
-function mat(color, rough, metal, extra){
-  var m = new THREE.MeshStandardMaterial({ color:color, roughness:rough==null?0.45:rough, metalness:metal==null?0.25:metal });
-  if(extra) for(var k in extra) m[k] = extra[k];
-  return m;
+function mat(color, rough, metal){
+  return new THREE.MeshStandardMaterial({ color:color,
+    roughness:rough == null ? 0.5 : rough, metalness:metal == null ? 0.2 : metal });
 }
 function box(w,h,d,color,rough,metal){
-  var geo;
-  if(THREE.RoundedBoxGeometry) geo = new THREE.RoundedBoxGeometry(w,h,d,3,Math.min(0.06,h/2.2));
-  else geo = new THREE.BoxGeometry(w,h,d);
-  var m = new THREE.Mesh(geo, mat(color,rough,metal));
+  var m = new THREE.Mesh(new THREE.BoxGeometry(w,h,d), mat(color,rough,metal));
   m.castShadow = true; m.receiveShadow = true;
   return m;
 }
@@ -806,341 +822,566 @@ function cyl(rt,rb,h,color,seg,rough,metal){
   return m;
 }
 function glow(color, intensity){
-  return new THREE.MeshStandardMaterial({ color:color, emissive:color, emissiveIntensity:intensity||0.9, roughness:0.4 });
+  return new THREE.MeshStandardMaterial({ color:color, emissive:color,
+    emissiveIntensity:intensity || 0.7, roughness:0.45 });
 }
-var labelSprites = [];
-function drawLabel(sp, showSub){
-  var title = sp.userData.title, sub = showSub ? sp.userData.sub : "", accentCss = sp.userData.accent;
-  var c = document.createElement("canvas"); c.width = 560; c.height = 176;
-  var x = c.getContext("2d");
-  function rr(px,py,w,h,r){ x.beginPath(); x.moveTo(px+r,py); x.arcTo(px+w,py,px+w,py+h,r);
-    x.arcTo(px+w,py+h,px,py+h,r); x.arcTo(px,py+h,px,py,r); x.arcTo(px,py,px+w,py,r); x.closePath(); }
-  rr(6,6,548,164,34);
-  x.fillStyle = "rgba(8,20,34,0.88)"; x.fill();
-  x.lineWidth = 5; x.strokeStyle = accentCss; x.stroke();
-  x.fillStyle = accentCss; x.beginPath(); x.arc(48,88,16,0,Math.PI*2); x.fill();
-  x.fillStyle = "#f2f8fd"; x.textBaseline = "middle";
-  x.font = "700 58px 'PingFang TC','Microsoft JhengHei','Noto Sans TC',sans-serif";
-  x.fillText(title, 84, sub ? 60 : 90, 452);
-  if(sub){
-    x.font = "500 42px 'PingFang TC','Microsoft JhengHei','Noto Sans TC',sans-serif";
-    x.fillStyle = "#b9d2e6";
-    x.fillText(sub, 84, 126, 452);
+function rr(x,px,py,w,h,r){
+  x.beginPath(); x.moveTo(px+r,py); x.arcTo(px+w,py,px+w,py+h,r);
+  x.arcTo(px+w,py+h,px,py+h,r); x.arcTo(px,py+h,px,py,r);
+  x.arcTo(px,py,px+w,py,r); x.closePath();
+}
+function fitFont(x, text, weight, size, maxW){
+  var s = size;
+  x.font = weight + " " + s + "px 'PingFang TC','Microsoft JhengHei','Noto Sans TC',sans-serif";
+  while(x.measureText(text).width > maxW && s > 24){
+    s -= 3;
+    x.font = weight + " " + s + "px 'PingFang TC','Microsoft JhengHei','Noto Sans TC',sans-serif";
   }
-  var tex = new THREE.CanvasTexture(c);
+  return s;
+}
+function setSpriteTexture(sp, canvas){
+  var tex = new THREE.CanvasTexture(canvas);
   tex.colorSpace = THREE.SRGBColorSpace;
   tex.anisotropy = 4;
   if(sp.material.map) sp.material.map.dispose();
   sp.material.map = tex;
   sp.material.needsUpdate = true;
 }
-function labelSprite(title, sub, accentCss, scale){
-  var sp = new THREE.Sprite(new THREE.SpriteMaterial({ transparent:true, depthWrite:false, depthTest:true }));
-  sp.userData.title = title; sp.userData.sub = sub; sp.userData.accent = accentCss;
-  drawLabel(sp, true);
-  var s = scale || 1;
-  sp.scale.set(2.55*s, 0.80*s, 1);
-  sp.userData.baseScale = s;
-  labelSprites.push(sp);
+
+/* node labels: title centred under the node; mobile shows the title only,
+   wrapped to two lines so it stays large */
+var LABEL_MOBILE = { mac:"Mac Mini\n控制中心", certbot:"Certbot", schedule:"排程\nlaunchd",
+  vault:"憑證保管\n與轉格式", le:"Let's\nEncrypt", twca:"TWCA", dns:"公開 DNS",
+  codex:"Codex +\nKOPSPTY", firewall:"防火牆", server:"內網\n伺服器",
+  network:"網路設備", alert:"驗證、紀錄\n與告警" };
+function drawNodeLabel(sp, id, narrow){
+  var n = NODES[id];
+  var c = document.createElement("canvas");
+  var x = c.getContext("2d");
+  if(narrow){
+    c.width = 480; c.height = 208;
+    rr(x,5,5,470,198,36);
+    x.fillStyle = "rgba(8,20,34,0.92)"; x.fill();
+    x.lineWidth = 6; x.strokeStyle = n.css; x.stroke();
+    x.fillStyle = "#f2f8fd"; x.textAlign = "center"; x.textBaseline = "middle";
+    var lines = (LABEL_MOBILE[id] || n.name).split("\n");
+    lines.forEach(function(t,i){
+      fitFont(x, t, "700", 72, 430);
+      x.fillText(t, 240, lines.length === 1 ? 106 : 62 + i * 84);
+    });
+  } else {
+    c.width = 640; c.height = 176;
+    rr(x,5,5,630,166,34);
+    x.fillStyle = "rgba(8,20,34,0.9)"; x.fill();
+    x.lineWidth = 5; x.strokeStyle = n.css; x.stroke();
+    x.textAlign = "center"; x.textBaseline = "middle";
+    x.fillStyle = "#f2f8fd";
+    fitFont(x, n.name, "700", 66, 580);
+    x.fillText(n.name, 320, 58);
+    x.fillStyle = "#b9d2e6";
+    fitFont(x, n.sub, "500", 44, 580);
+    x.fillText(n.sub, 320, 128);
+  }
+  setSpriteTexture(sp, c);
+}
+function drawLayerLabel(sp, layer, narrow){
+  var c = document.createElement("canvas");
+  c.width = narrow ? 640 : 780; c.height = 118;
+  var x = c.getContext("2d");
+  x.textBaseline = "middle";
+  x.fillStyle = layer.css;
+  x.beginPath(); x.arc(30, 59, 15, 0, Math.PI * 2); x.fill();
+  x.fillStyle = "#eef6fd";
+  fitFont(x, narrow ? layer.short : layer.name, "800", 56, c.width - 80);
+  x.fillText(narrow ? layer.short : layer.name, 62, 62);
+  setSpriteTexture(sp, c);
+}
+function drawBoundaryLabel(sp){
+  var c = document.createElement("canvas");
+  c.width = 420; c.height = 92;
+  var x = c.getContext("2d");
+  rr(x,4,4,412,84,26);
+  x.fillStyle = "rgba(40,30,6,0.92)"; x.fill();
+  x.lineWidth = 4; x.strokeStyle = "#fbbf24"; x.stroke();
+  x.fillStyle = "#fde68a"; x.textAlign = "center"; x.textBaseline = "middle";
+  fitFont(x, "私鑰安全邊界", "700", 52, 380);
+  x.fillText("私鑰安全邊界", 210, 48);
+  setSpriteTexture(sp, c);
+}
+var BADGE_COLORS = ["#7ea6c9","#34d399","#60a5fa","#fbbf24","#fb923c","#fb7185","#fb7185"];
+function drawBadge(sp, num){
+  var c = document.createElement("canvas");
+  c.width = 128; c.height = 128;
+  var x = c.getContext("2d");
+  x.beginPath(); x.arc(64,64,56,0,Math.PI*2);
+  x.fillStyle = BADGE_COLORS[num-1]; x.fill();
+  x.lineWidth = 7; x.strokeStyle = "#0d1826"; x.stroke();
+  x.fillStyle = "#0d1826"; x.textAlign = "center"; x.textBaseline = "middle";
+  x.font = "800 66px 'PingFang TC','Microsoft JhengHei',sans-serif";
+  x.fillText(String(num), 64, 68);
+  setSpriteTexture(sp, c);
+}
+function makeSprite(depthTest){
+  var sp = new THREE.Sprite(new THREE.SpriteMaterial({
+    transparent:true, depthWrite:false, depthTest:depthTest !== false }));
   sp.renderOrder = 10;
   return sp;
 }
 
-/* ground + zones */
-var ground = new THREE.Mesh(new THREE.CircleGeometry(13.5, 64), mat(0x12233a, 0.95, 0));
-ground.rotation.x = -Math.PI/2; ground.position.y = -0.32; ground.receiveShadow = true;
-world.add(ground);
-var grid = new THREE.GridHelper(26, 26, 0x2a4a68, 0x1b324c);
-grid.position.y = -0.30;
-grid.material.transparent = true; grid.material.opacity = 0.5;
-world.add(grid);
+/* ---------- layer bands, shelves, layer labels ---------- */
+var bandMeshes = [], layerLabels = [], shelfMeshes = {}, postMeshes = [];
+LAYERS.forEach(function(layer, i){
+  var band = new THREE.Mesh(new THREE.BoxGeometry(1,1,0.16),
+    new THREE.MeshStandardMaterial({ color:layer.color, roughness:0.95,
+      transparent:true, opacity:0.5 }));
+  band.position.z = -1.0;
+  band.receiveShadow = true;
+  scene.add(band);
+  bandMeshes.push(band);
+  var sp = makeSprite(false);
+  scene.add(sp);
+  layerLabels.push(sp);
+});
+[["l1",6.2],["mac",2.9],["sub",9.2],["codex",3.0],["dev",9.6]].forEach(function(cfg){
+  var shelf = box(1,0.15,1.3,0x24384f,0.7,0.3);
+  shelf.userData.width = cfg[1];
+  scene.add(shelf);
+  shelfMeshes[cfg[0]] = shelf;
+});
+[-1,1].forEach(function(side){
+  var post = box(0.14,1,0.14,0x2e4a66,0.6,0.35);
+  post.userData.side = side;
+  scene.add(post);
+  postMeshes.push(post);
+});
 
-function zone(cx,cz,w,d,color,label,sub,css){
-  var p = box(w,0.16,d,color,0.9,0);
-  p.material = new THREE.MeshStandardMaterial({ color:color, roughness:0.9, transparent:true, opacity:0.55 });
-  p.position.set(cx,-0.22,cz); p.castShadow = false;
-  world.add(p);
-  var sp = labelSprite(label, sub, css, 0.82);
-  sp.userData.zoneLabel = true;
-  sp.position.set(cx - w/2 + 1.35, 0.35, cz - d/2 + 0.15);
-  world.add(sp);
-  return p;
-}
-zone(-2.8,-3.35, 9.4,2.7, 0x1d3d63, "公開網路", "CA 與公開 DNS", "#60a5fa");
-zone(-1.1, 1.35, 8.2,5.7, 0x0f3d3a, "控制區（Mac Mini）", "私鑰只留在這裡", "#2dd4bf");
-zone( 5.15,0.75, 3.5,6.3, 0x3d2c17, "內網設備區", "不支援 ACME", "#fb923c");
+/* private-key boundary: dashed box around the vault node only */
+var boundary = new THREE.LineSegments(
+  new THREE.EdgesGeometry(new THREE.BoxGeometry(1,1,1)),
+  new THREE.LineDashedMaterial({ color:0xfbbf24, dashSize:0.09, gapSize:0.06,
+    transparent:true, opacity:0.95 }));
+scene.add(boundary);
+var boundaryLabel = makeSprite(false);
+drawBoundaryLabel(boundaryLabel);
+scene.add(boundaryLabel);
 
-/* private-key security boundary (dashed box) */
-(function(){
-  var g = new THREE.EdgesGeometry(new THREE.BoxGeometry(6.6,2.0,5.5));
-  var l = new THREE.LineSegments(g, new THREE.LineDashedMaterial({ color:0xfbbf24, dashSize:0.32, gapSize:0.2, transparent:true, opacity:0.95 }));
-  l.computeLineDistances();
-  l.position.set(-0.1,0.75,1.55);
-  world.add(l);
-  var sp = labelSprite("私鑰安全邊界", "", "#fbbf24", 0.72);
-  sp.userData.zoneLabel = true;
-  sp.userData.boundaryLabel = true;
-  sp.position.set(-0.1, 2.05, 4.35);
-  world.add(sp);
-})();
-
-/* ---- node builders ---- */
-var nodeGroups = {}, hitMeshes = [], rings = {};
-function registerNode(id, group, labelY, labelScale){
-  var n = NODES[id];
-  group.position.set(n.pos[0], 0, n.pos[1]);
-  world.add(group);
+/* ---------- node builders (static shapes; no decorative animation) ---------- */
+var nodeGroups = {}, nodeLabels = {}, hitMeshes = [], rings = {};
+function registerNode(id, group){
+  scene.add(group);
   nodeGroups[id] = group;
-  var base = cyl(1.02,1.14,0.22,0x1c324e,40,0.6,0.3);
-  base.position.y = -0.02;
+  var base = cyl(0.94,1.04,0.2,0x1c324e,40,0.6,0.3);
+  base.position.y = 0.08;
   group.add(base);
   var TAG_HEX = { fact:0x14b8a6, suggest:0x60a5fa, pending:0xf59e0b };
-  var ring = new THREE.Mesh(new THREE.TorusGeometry(1.16,0.045,12,56), glow(TAG_HEX[n.tag],0.55));
-  ring.rotation.x = Math.PI/2; ring.position.y = 0.10;
+  var ring = new THREE.Mesh(new THREE.TorusGeometry(1.08,0.045,12,56),
+    glow(TAG_HEX[NODES[id].tag], 0.5));
+  ring.rotation.x = Math.PI/2; ring.position.y = 0.16;
   group.add(ring);
   rings[id] = ring;
-  var sp = labelSprite(n.name, n.sub, n.css, labelScale || 1);
-  sp.position.y = labelY;
+  var sp = makeSprite(true);
   sp.userData.nodeId = id;
   group.add(sp);
+  nodeLabels[id] = sp;
   group.traverse(function(o){
     if(o.isMesh || o.isSprite){ o.userData.nodeId = id; hitMeshes.push(o); }
   });
   return group;
 }
-
-function buildMac(){
-  var g = new THREE.Group();
-  var body = box(1.85,0.42,1.85,0xc8d4de,0.32,0.75); body.position.y = 0.34; g.add(body);
-  var top = cyl(0.52,0.52,0.07,0x0b8577,40,0.35,0.2); top.position.y = 0.59;
-  top.material = glow(0x14b8a6,0.75); g.add(top);
-  var slot = box(1.2,0.07,0.05,0x22384f,0.5,0.4); slot.position.set(0,0.34,0.94); g.add(slot);
-  /* terminal screen behind */
-  var c = document.createElement("canvas"); c.width = 512; c.height = 320;
+function screenMesh(w,h,bg,lines,fg,accent){
+  var c = document.createElement("canvas"); c.width = 512; c.height = 300;
   var x = c.getContext("2d");
-  x.fillStyle = "#0a1a14"; x.fillRect(0,0,512,320);
-  x.font = "600 30px ui-monospace,Menlo,monospace";
-  var lines = ["$ certbot certonly \\","  --dns-01 --manual","  -d *.company.com","","✓ certificate renewed","  expires in 64 days"];
+  x.fillStyle = bg; x.fillRect(0,0,512,300);
+  x.font = "600 31px ui-monospace,Menlo,monospace";
   lines.forEach(function(t,i){
-    x.fillStyle = i>=4 ? "#34d399" : "#a7f3d0";
-    x.fillText(t, 26, 56 + i*44);
+    x.fillStyle = i >= lines.length - 1 ? accent : fg;
+    x.fillText(t, 26, 56 + i * 46);
   });
   var tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace;
-  var scr = new THREE.Mesh(new THREE.PlaneGeometry(2.15,1.34),
+  return new THREE.Mesh(new THREE.PlaneGeometry(w,h),
     new THREE.MeshBasicMaterial({ map:tex }));
-  scr.position.set(0,1.35,-0.95); scr.rotation.x = -0.10; g.add(scr);
-  var frame = box(2.3,1.48,0.08,0x16283c,0.45,0.5); frame.position.set(0,1.35,-1.0); frame.rotation.x = -0.10; g.add(frame);
-  var stand = box(0.16,0.75,0.16,0x2b4258,0.5,0.5); stand.position.set(0,0.45,-1.0); g.add(stand);
-  return registerNode("mac", g, 2.95, 1.12);
+}
+function buildMac(){
+  var g = new THREE.Group();
+  var body = box(1.95,0.42,1.85,0xc8d4de,0.32,0.75); body.position.y = 0.36; g.add(body);
+  var top = cyl(0.5,0.5,0.07,0x0b8577,40,0.35,0.2); top.position.y = 0.6;
+  top.material = glow(0x14b8a6,0.7); g.add(top);
+  var slot = box(1.2,0.07,0.05,0x22384f,0.5,0.4); slot.position.set(0,0.36,0.94); g.add(slot);
+  var scr = screenMesh(1.9,1.05,"#0a1a14",
+    ["$ certbot certonly","  --dns-01","✓ renewed · 64d"],"#a7f3d0","#34d399");
+  scr.position.set(0,1.08,-0.82); scr.rotation.x = -0.08; g.add(scr);
+  var frame = box(2.04,1.18,0.08,0x16283c,0.45,0.5);
+  frame.position.set(0,1.08,-0.88); frame.rotation.x = -0.08; g.add(frame);
+  var stand = box(0.16,0.55,0.16,0x2b4258,0.5,0.5); stand.position.set(0,0.5,-0.88); g.add(stand);
+  return registerNode("mac", g);
+}
+function buildCertbot(){
+  var g = new THREE.Group();
+  var scr = screenMesh(1.85,1.08,"#08201c",
+    ["$ certbot","  certonly --dns-01","✓ certificate"],"#a7f3d0","#2dd4bf");
+  scr.position.set(0,0.92,0.12); scr.rotation.x = -0.08; g.add(scr);
+  var frame = box(1.98,1.21,0.08,0x10302b,0.45,0.45);
+  frame.position.set(0,0.92,0.05); frame.rotation.x = -0.08; g.add(frame);
+  var kb = box(1.55,0.09,0.55,0x16423b,0.55,0.3);
+  kb.position.set(0,0.2,0.62); kb.rotation.x = 0.12; g.add(kb);
+  return registerNode("certbot", g);
 }
 function buildCA(id, bodyColor){
   var g = new THREE.Group();
-  var tower = cyl(0.62,0.78,1.35,bodyColor,8,0.4,0.35); tower.position.y = 0.78; g.add(tower);
-  var cap = cyl(0.05,0.72,0.55,NODES[id].color,8,0.4,0.2); cap.position.y = 1.72; g.add(cap);
-  var orb = new THREE.Mesh(new THREE.SphereGeometry(0.30,28,22), glow(NODES[id].color,1.0));
-  orb.position.y = 1.05; orb.castShadow = true; g.add(orb);
-  var halo = new THREE.Mesh(new THREE.TorusGeometry(0.55,0.035,10,48), glow(NODES[id].color,0.8));
-  halo.rotation.x = Math.PI/2.4; halo.position.y = 1.05; g.add(halo);
-  g.userData.halo = halo;
-  return registerNode(id, g, id === "le" ? 3.0 : 2.35, 1.0);
+  var tower = cyl(0.6,0.76,1.2,bodyColor,8,0.4,0.35); tower.position.y = 0.72; g.add(tower);
+  var cap = cyl(0.05,0.7,0.5,NODES[id].color,8,0.4,0.2); cap.position.y = 1.57; g.add(cap);
+  var orb = new THREE.Mesh(new THREE.SphereGeometry(0.29,28,22), glow(NODES[id].color,0.9));
+  orb.position.y = 0.98; orb.castShadow = true; g.add(orb);
+  return registerNode(id, g);
 }
 function buildDNS(){
   var g = new THREE.Group();
-  var globe = new THREE.Mesh(new THREE.SphereGeometry(0.72,28,20),
-    new THREE.MeshStandardMaterial({ color:0x1d4ed8, roughness:0.35, metalness:0.1, transparent:true, opacity:0.82 }));
-  globe.position.y = 1.05; globe.castShadow = true; g.add(globe);
-  var wire = new THREE.Mesh(new THREE.SphereGeometry(0.75,14,10),
-    new THREE.MeshBasicMaterial({ color:0x93c5fd, wireframe:true, transparent:true, opacity:0.55 }));
-  wire.position.y = 1.05; g.add(wire);
-  g.userData.wire = wire;
-  var stem = cyl(0.09,0.14,0.42,0x2b4258,20); stem.position.y = 0.28; g.add(stem);
-  var card = box(1.15,0.52,0.06,0xe8f2fb,0.5,0.05); card.position.set(0.72,0.62,0.55); card.rotation.y = -0.5; g.add(card);
-  return registerNode("dns", g, 2.2, 1.0);
+  var globe = new THREE.Mesh(new THREE.SphereGeometry(0.7,28,20),
+    new THREE.MeshStandardMaterial({ color:0x1d4ed8, roughness:0.35, metalness:0.1,
+      transparent:true, opacity:0.85 }));
+  globe.position.y = 1.02; globe.castShadow = true; g.add(globe);
+  [0, Math.PI/3, -Math.PI/3].forEach(function(a){
+    var ring = new THREE.Mesh(new THREE.TorusGeometry(0.71,0.016,8,48),
+      new THREE.MeshBasicMaterial({ color:0x93c5fd, transparent:true, opacity:0.7 }));
+    ring.position.y = 1.02; ring.rotation.y = a;
+    g.add(ring);
+  });
+  var stem = cyl(0.09,0.14,0.4,0x2b4258,20); stem.position.y = 0.28; g.add(stem);
+  var c = document.createElement("canvas"); c.width = 256; c.height = 128;
+  var x = c.getContext("2d");
+  x.fillStyle = "#e8f2fb"; x.fillRect(0,0,256,128);
+  x.fillStyle = "#1d4ed8"; x.font = "700 40px ui-monospace,Menlo,monospace";
+  x.fillText("TXT", 18, 52);
+  x.fillStyle = "#33475e"; x.font = "500 27px ui-monospace,Menlo,monospace";
+  x.fillText("_acme-challenge", 18, 98);
+  var tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace;
+  var card = new THREE.Mesh(new THREE.BoxGeometry(1.15,0.58,0.05),
+    new THREE.MeshStandardMaterial({ map:tex, roughness:0.5 }));
+  card.position.set(0.66,0.55,0.5); card.rotation.y = -0.45; card.castShadow = true; g.add(card);
+  return registerNode("dns", g);
 }
 function buildSchedule(){
   var g = new THREE.Group();
-  var face = cyl(0.68,0.68,0.18,0xe8f2fb,44,0.4,0.1);
+  var face = cyl(0.66,0.66,0.18,0xe8f2fb,44,0.4,0.1);
   face.rotation.x = Math.PI/2; face.position.y = 1.0; g.add(face);
-  var rimT = new THREE.Mesh(new THREE.TorusGeometry(0.68,0.07,12,48), mat(0x4c7bab,0.4,0.4));
-  rimT.position.y = 1.0; rimT.position.z = 0.09; g.add(rimT);
-  var hour = box(0.09,0.42,0.04,0x16283c,0.5,0.2); hour.position.set(0.10,1.12,0.12); hour.rotation.z = -0.7; g.add(hour);
-  var min = box(0.07,0.58,0.04,0x0b8577,0.5,0.2); min.position.set(-0.05,1.18,0.12); min.rotation.z = 0.35; g.add(min);
+  var rimT = new THREE.Mesh(new THREE.TorusGeometry(0.66,0.07,12,48), mat(0x4c7bab,0.4,0.4));
+  rimT.position.set(0,1.0,0.09); g.add(rimT);
+  var hour = box(0.09,0.4,0.04,0x16283c,0.5,0.2);
+  hour.position.set(0.1,1.11,0.12); hour.rotation.z = -0.7; g.add(hour);
+  var min = box(0.07,0.56,0.04,0x0b8577,0.5,0.2);
+  min.position.set(-0.05,1.17,0.12); min.rotation.z = 0.35; g.add(min);
   var post = box(0.18,0.55,0.18,0x2b4258,0.5,0.4); post.position.y = 0.32; g.add(post);
-  return registerNode("schedule", g, 2.65, 0.95);
+  return registerNode("schedule", g);
 }
 function buildCodex(){
   var g = new THREE.Group();
-  var c = document.createElement("canvas"); c.width = 512; c.height = 300;
-  var x = c.getContext("2d");
-  x.fillStyle = "#1a1208"; x.fillRect(0,0,512,300);
-  x.font = "600 30px ui-monospace,Menlo,monospace";
-  var lines = ["$ ssh admin@firewall","  import cert.pem","  reload service","","✓ new cert active"];
-  lines.forEach(function(t,i){
-    x.fillStyle = i>=4 ? "#fbbf24" : "#fed7aa";
-    x.fillText(t, 26, 54 + i*46);
-  });
-  var tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace;
-  var scr = new THREE.Mesh(new THREE.PlaneGeometry(1.95,1.14), new THREE.MeshBasicMaterial({ map:tex }));
-  scr.position.set(0,1.18,-0.25); scr.rotation.x = -0.08; g.add(scr);
-  var frame = box(2.08,1.27,0.08,0x2a1c10,0.45,0.4); frame.position.set(0,1.18,-0.30); frame.rotation.x = -0.08; g.add(frame);
-  var kb = box(1.6,0.09,0.55,0x3a2a1a,0.55,0.3); kb.position.set(0,0.16,0.45); kb.rotation.x = 0.12; g.add(kb);
-  return registerNode("codex", g, 2.05, 1.02);
+  var scr = screenMesh(1.95,1.14,"#1a1208",
+    ["$ ssh admin@device","  import cert.pem","✓ new cert active"],"#fed7aa","#fbbf24");
+  scr.position.set(0,1.16,0.12); scr.rotation.x = -0.08; g.add(scr);
+  var frame = box(2.08,1.27,0.08,0x2a1c10,0.45,0.4);
+  frame.position.set(0,1.16,0.05); frame.rotation.x = -0.08; g.add(frame);
+  var kb = box(1.6,0.09,0.55,0x3a2a1a,0.55,0.3);
+  kb.position.set(0,0.18,0.62); kb.rotation.x = 0.12; g.add(kb);
+  return registerNode("codex", g);
 }
 function buildVault(){
   var g = new THREE.Group();
-  var body = box(1.35,1.35,1.1,0x8a6d1f,0.38,0.65); body.position.y = 0.80; g.add(body);
-  var door = cyl(0.46,0.46,0.10,0xfbbf24,40,0.3,0.7);
-  door.rotation.x = Math.PI/2; door.position.set(0,0.85,0.57); g.add(door);
+  var body = box(1.35,1.3,1.1,0x8a6d1f,0.38,0.65); body.position.y = 0.78; g.add(body);
+  var door = cyl(0.44,0.44,0.1,0xfbbf24,40,0.3,0.7);
+  door.rotation.x = Math.PI/2; door.position.set(0,0.82,0.57); g.add(door);
   var hub = cyl(0.13,0.13,0.16,0x5c4710,24,0.35,0.7);
-  hub.rotation.x = Math.PI/2; hub.position.set(0,0.85,0.62); g.add(hub);
+  hub.rotation.x = Math.PI/2; hub.position.set(0,0.82,0.62); g.add(hub);
   for(var i=0;i<4;i++){
-    var spoke = box(0.07,0.78,0.05,0x5c4710,0.4,0.6);
-    spoke.position.set(0,0.85,0.63); spoke.rotation.z = i*Math.PI/4; g.add(spoke);
+    var spoke = box(0.07,0.74,0.05,0x5c4710,0.4,0.6);
+    spoke.position.set(0,0.82,0.63); spoke.rotation.z = i*Math.PI/4; g.add(spoke);
   }
-  return registerNode("vault", g, 2.95, 1.0);
+  return registerNode("vault", g);
 }
 function buildFirewall(){
   var g = new THREE.Group();
   var cols = [0xb91c1c,0x991b1b,0xc2410c];
   for(var r=0;r<4;r++){
     for(var colI=0;colI<3;colI++){
-      var b = box(0.62,0.30,0.42,cols[(r+colI)%3],0.7,0.05);
-      b.position.set(-0.66+colI*0.66+(r%2?0.18:-0.05), 0.28+r*0.34, 0);
+      var b = box(0.62,0.3,0.42,cols[(r+colI)%3],0.7,0.05);
+      b.position.set(-0.66+colI*0.66+(r%2?0.16:-0.04), 0.3+r*0.34, 0);
       g.add(b);
     }
   }
-  var flame = new THREE.Mesh(new THREE.ConeGeometry(0.30,0.85,20), glow(0xf97316,1.1));
-  flame.position.y = 1.95; g.add(flame);
-  g.userData.flame = flame;
-  return registerNode("firewall", g, 3.15, 0.95);
+  var capBar = box(1.9,0.12,0.5,0x7f1d1d,0.55,0.2); capBar.position.y = 1.56; g.add(capBar);
+  return registerNode("firewall", g);
 }
 function buildServer(){
   var g = new THREE.Group();
-  var rack = box(1.15,1.75,0.95,0x24425e,0.45,0.5); rack.position.y = 0.98; g.add(rack);
+  var rack = box(1.15,1.7,0.95,0x24425e,0.45,0.5); rack.position.y = 0.97; g.add(rack);
   for(var i=0;i<4;i++){
-    var slot = box(0.92,0.30,0.05,0x12283e,0.5,0.4);
-    slot.position.set(0,0.42+i*0.40,0.49); g.add(slot);
-    var led = new THREE.Mesh(new THREE.SphereGeometry(0.045,12,10), glow(0x38bdf8,1.2));
-    led.position.set(0.34,0.42+i*0.40,0.53); g.add(led);
-    var led2 = new THREE.Mesh(new THREE.SphereGeometry(0.045,12,10), glow(0x34d399,1.2));
-    led2.position.set(0.18,0.42+i*0.40,0.53); g.add(led2);
+    var slot = box(0.92,0.3,0.05,0x12283e,0.5,0.4);
+    slot.position.set(0,0.42+i*0.4,0.49); g.add(slot);
+    var led = new THREE.Mesh(new THREE.SphereGeometry(0.045,12,10), glow(0x38bdf8,1.0));
+    led.position.set(0.34,0.42+i*0.4,0.53); g.add(led);
+    var led2 = new THREE.Mesh(new THREE.SphereGeometry(0.045,12,10), glow(0x34d399,1.0));
+    led2.position.set(0.18,0.42+i*0.4,0.53); g.add(led2);
   }
-  return registerNode("server", g, 1.95, 1.0);
+  return registerNode("server", g);
 }
 function buildNetwork(){
   var g = new THREE.Group();
   var body = box(1.75,0.34,1.05,0x3730a3,0.45,0.4); body.position.y = 0.55; g.add(body);
   for(var i=0;i<6;i++){
-    var port = box(0.20,0.16,0.05,0x141038,0.5,0.3);
+    var port = box(0.2,0.16,0.05,0x141038,0.5,0.3);
     port.position.set(-0.68+i*0.27,0.55,0.54); g.add(port);
-    var led = new THREE.Mesh(new THREE.SphereGeometry(0.035,10,8), glow(0xa5b4fc,1.2));
-    led.position.set(-0.68+i*0.27,0.70,0.54); g.add(led);
+    var led = new THREE.Mesh(new THREE.SphereGeometry(0.035,10,8), glow(0xa5b4fc,1.0));
+    led.position.set(-0.68+i*0.27,0.7,0.54); g.add(led);
   }
   [-0.6,0.6].forEach(function(ax){
-    var ant = cyl(0.03,0.045,0.95,0x1e1b4b,10,0.5,0.4);
-    ant.position.set(ax,1.15,-0.35); ant.rotation.z = ax>0?-0.18:0.18; g.add(ant);
-    var tip = new THREE.Mesh(new THREE.SphereGeometry(0.07,12,10), glow(0x818cf8,1.0));
-    tip.position.set(ax + (ax>0?0.09:-0.09),1.64,-0.35); g.add(tip);
+    var ant = cyl(0.03,0.045,0.9,0x1e1b4b,10,0.5,0.4);
+    ant.position.set(ax,1.12,-0.35); ant.rotation.z = ax>0?-0.16:0.16; g.add(ant);
+    var tip = new THREE.Mesh(new THREE.SphereGeometry(0.07,12,10), glow(0x818cf8,0.9));
+    tip.position.set(ax + (ax>0?0.08:-0.08),1.58,-0.35); g.add(tip);
   });
   var post = box(0.5,0.4,0.5,0x2b4258,0.55,0.4); post.position.y = 0.18; g.add(post);
-  return registerNode("network", g, 2.75, 0.98);
+  return registerNode("network", g);
 }
 function buildAlert(){
   var g = new THREE.Group();
-  var post = cyl(0.09,0.13,0.85,0x2b4258,18); post.position.y = 0.5; g.add(post);
-  var dome = new THREE.Mesh(new THREE.SphereGeometry(0.42,26,18,0,Math.PI*2,0,Math.PI/2), glow(0xf43f5e,0.95));
-  dome.position.y = 0.95; dome.castShadow = true; g.add(dome);
-  g.userData.dome = dome;
-  var baseC = cyl(0.48,0.52,0.16,0x3f1220,32,0.5,0.4); baseC.position.y = 0.95; g.add(baseC);
-  return registerNode("alert", g, 1.6, 1.0);
+  var post = cyl(0.09,0.13,0.8,0x2b4258,18); post.position.y = 0.48; g.add(post);
+  var dome = new THREE.Mesh(new THREE.SphereGeometry(0.42,26,18,0,Math.PI*2,0,Math.PI/2),
+    glow(0xf43f5e,0.75));
+  dome.position.y = 0.92; dome.castShadow = true; g.add(dome);
+  var baseC = cyl(0.48,0.52,0.16,0x3f1220,32,0.5,0.4); baseC.position.y = 0.92; g.add(baseC);
+  return registerNode("alert", g);
 }
+buildMac(); buildCertbot();
+buildCA("le", 0x14532d); buildCA("twca", 0x713f12);
+buildDNS(); buildSchedule(); buildCodex(); buildVault();
+buildFirewall(); buildServer(); buildNetwork(); buildAlert();
 
-buildMac();
-buildCA("le", 0x14532d);
-buildCA("twca", 0x713f12);
-buildDNS();
-buildSchedule();
-buildCodex();
-buildVault();
-buildFirewall();
-buildServer();
-buildNetwork();
-buildAlert();
-
-/* ---- connections with travelling pulses ---- */
-var flows = [];
-function connect(aId, bId, color, opts){
-  opts = opts || {};
-  var a = NODES[aId].pos, b = NODES[bId].pos;
-  var start = new THREE.Vector3(a[0], opts.y0 || 1.15, a[1]);
-  var end = new THREE.Vector3(b[0], opts.y1 || 1.15, b[1]);
-  var mid = start.clone().add(end).multiplyScalar(0.5);
-  mid.y = Math.max(start.y, end.y) + (opts.lift || 1.15);
-  if(opts.bend) mid.x += opts.bend;
-  var curve = new THREE.QuadraticBezierCurve3(start, mid, end);
-  var tube = new THREE.Mesh(
-    new THREE.TubeGeometry(curve, 42, opts.r || 0.035, 8, false),
-    new THREE.MeshStandardMaterial({ color:color, emissive:color, emissiveIntensity:0.55,
-      transparent:true, opacity:opts.opacity == null ? 0.9 : opts.opacity, roughness:0.4 })
-  );
-  world.add(tube);
-  var dots = [];
-  var nDots = opts.dots == null ? 3 : opts.dots;
-  for(var i=0;i<nDots;i++){
-    var d = new THREE.Mesh(new THREE.SphereGeometry(0.085,14,12), glow(color,1.4));
-    world.add(d); dots.push(d);
+/* ---------- main flow: one numbered path, orthogonal elbows ---------- */
+var flowGroup = new THREE.Group();
+scene.add(flowGroup);
+var flows = [], badges = [];
+for(var bi=1; bi<=7; bi++){
+  var bsp = makeSprite(false);
+  drawBadge(bsp, bi);
+  bsp.scale.set(0.5,0.5,1);
+  scene.add(bsp);
+  badges.push(bsp);
+}
+function flowColor(key){
+  if(key === "ca") return currentBranch === "twca" ? 0xf59e0b : 0x34d399;
+  if(key === "dnsca") return currentBranch === "twca" ? 0xf59e0b : 0x60a5fa;
+  return key;
+}
+function flowDefs(){
+  var xs = layout.xScale, sh = layout.shelves;
+  var caX = nodeX("le"), dnsX = nodeX("dns"), vaultX = nodeX("vault");
+  var schedX = nodeX("schedule"), fwX = nodeX("firewall"),
+      netX = nodeX("network"), alertX = nodeX("alert");
+  var chan12 = sh.mac + 1.82;          /* channel between layer 1 and Mac Mini */
+  var chanSub = sh.sub + 1.95;         /* channel above the sub-node row */
+  var busY = sh.dev + 2.17;            /* distribution bus above devices */
+  var railX = layout.narrow ? 5.55 * xs : 6.35 * xs;               /* right-hand return rail */
+  return [
+    { step:1, color:0x7ea6c9, dashed:true,
+      segs:[[[schedX+0.85*xs, sh.sub+0.62],[ -0.85*xs, sh.sub+0.62]]],
+      badge:[(schedX-0.85*xs)/2, sh.sub+0.62] },
+    { step:2, color:"ca",
+      segs:[[[0, sh.sub+1.3],[0, chan12],[caX, chan12],[caX, sh.l1]]],
+      badge:[caX*0.8, chan12] },
+    { step:3, color:"dnsca",
+      segs:[[[dnsX, sh.l1+0.3],[caX, sh.l1+0.3]]],
+      badge:[0, sh.l1+0.3] },
+    { step:4, color:"ca",
+      segs:[[[caX+0.9*xs, sh.l1+0.15],[0.55*xs, sh.l1+0.15],[0.55*xs, chanSub],
+             [vaultX, chanSub],[vaultX, sh.sub+1.35]]],
+      badge:[1.95*xs, chanSub] },
+    { step:5, color:0xfbbf24, noBadge:true,
+      segs:[[[vaultX, sh.sub],[vaultX, sh.codex+1.55],[0, sh.codex+1.55],[0, sh.codex+1.3]]],
+      badge:null },
+    { step:5, color:0xfb923c,
+      segs:[{pts:[[0, sh.codex],[0, busY]], arrow:false},
+            {pts:[[fwX, busY],[netX, busY]], arrow:false},
+            [[fwX, busY],[fwX, sh.dev+1.62]],
+            [[nodeX("server"), busY],[nodeX("server"), sh.dev+1.62]],
+            [[netX, busY],[netX, sh.dev+1.62]]],
+      badge:[-2.8*xs, busY] },
+    { step:6, color:0xfb7185,
+      segs:[[[netX, sh.dev],[netX, sh.dev-1.1],[alertX, sh.dev-1.1],[alertX, sh.dev]]],
+      badge:[(netX+alertX)/2, sh.dev-1.1] },
+    { step:7, color:0xfb7185, dashed:true,
+      segs:[[[alertX+0.7*xs, sh.dev+0.7],[railX, sh.dev+0.7],[railX, sh.mac-0.1],
+             [1.25*xs, sh.mac-0.1]]],
+      badge:[railX, sh.sub-1.75] }
+  ];
+}
+function segmentMesh(a, b, material, dashed){
+  var group = new THREE.Group();
+  var va = new THREE.Vector3(a[0], a[1], -0.45);
+  var vb = new THREE.Vector3(b[0], b[1], -0.45);
+  var len = va.distanceTo(vb);
+  if(len < 0.01) return group;
+  var dir = vb.clone().sub(va).normalize();
+  var up = new THREE.Vector3(0,1,0);
+  function piece(from, to){
+    var l = from.distanceTo(to);
+    var m = new THREE.Mesh(new THREE.CylinderGeometry(0.042,0.042,l,10), material);
+    m.position.copy(from).add(to).multiplyScalar(0.5);
+    m.quaternion.setFromUnitVectors(up, to.clone().sub(from).normalize());
+    group.add(m);
   }
-  var flow = { curve:curve, dots:dots, tube:tube, speed:opts.speed || 0.16,
-               ids:[aId,bId], branch:opts.branch || null, baseOpacity:tube.material.opacity };
-  flows.push(flow);
-  return flow;
+  if(dashed){
+    var dash = 0.24, gap = 0.17, d = 0;
+    while(d < len){
+      var e = Math.min(d + dash, len);
+      piece(va.clone().addScaledVector(dir, d), va.clone().addScaledVector(dir, e));
+      d = e + gap;
+    }
+  } else {
+    piece(va, vb);
+    var joint = new THREE.Mesh(new THREE.SphereGeometry(0.052,12,10), material);
+    joint.position.copy(vb);
+    group.add(joint);
+  }
+  return group;
 }
-connect("schedule","mac",0x93b8d8,{lift:0.8});
-connect("schedule","codex",0x93b8d8,{lift:0.7,bend:-0.6});
-connect("mac","le",0x34d399,{lift:1.5,branch:"le"});
-connect("mac","twca",0xf59e0b,{lift:1.5,opacity:0.45,branch:"twca",speed:0.10});
-connect("mac","dns",0x60a5fa,{lift:1.3});
-connect("dns","le",0x60a5fa,{lift:1.0,opacity:0.65,dots:2,branch:"le"});
-connect("dns","twca",0xf59e0b,{lift:1.0,opacity:0.65,dots:2,branch:"twca",speed:0.10});
-connect("mac","vault",0xfbbf24,{lift:0.9});
-connect("vault","codex",0xfbbf24,{lift:0.8,bend:-0.5});
-connect("codex","firewall",0xfb923c,{lift:1.9,bend:0.4});
-connect("codex","server",0xfb923c,{lift:1.6});
-connect("codex","network",0xfb923c,{lift:1.1});
-connect("server","alert",0xfb7185,{lift:1.0,dots:2});
-connect("alert","mac",0xfb7185,{lift:1.2,bend:-0.4,dots:2});
+function arrowHead(at, from, material){
+  var dir = new THREE.Vector3(at[0]-from[0], at[1]-from[1], 0).normalize();
+  var cone = new THREE.Mesh(new THREE.ConeGeometry(0.13,0.34,14), material);
+  cone.position.set(at[0] - dir.x*0.1, at[1] - dir.y*0.1, -0.45);
+  cone.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0), dir);
+  return cone;
+}
+function rebuildFlows(){
+  while(flowGroup.children.length){
+    var child = flowGroup.children.pop();
+    child.traverse(function(o){
+      if(o.geometry) o.geometry.dispose();
+      if(o.material) o.material.dispose();
+    });
+    flowGroup.remove(child);
+  }
+  flows = [];
+  flowDefs().forEach(function(def){
+    var color = flowColor(def.color);
+    var material = new THREE.MeshStandardMaterial({ color:color, emissive:color,
+      emissiveIntensity:0.45, roughness:0.4, transparent:true,
+      opacity:def.dashed ? 0.55 : 0.8 });
+    var group = new THREE.Group();
+    def.segs.forEach(function(seg){
+      var pts = seg.pts || seg;
+      for(var i=0;i<pts.length-1;i++)
+        group.add(segmentMesh(pts[i], pts[i+1], material, def.dashed));
+      if(seg.arrow !== false)
+        group.add(arrowHead(pts[pts.length-1], pts[pts.length-2], material));
+    });
+    flowGroup.add(group);
+    flows.push({ step:def.step, colorKey:def.color, dashed:!!def.dashed,
+                 material:material, badgePos:def.badge });
+    if(def.badge){
+      var bsp = badges[def.step-1];
+      bsp.position.set(def.badge[0], def.badge[1], 0.75);
+    }
+  });
+  refreshFlowState();
+}
+function refreshFlowState(){
+  flows.forEach(function(f){
+    var active = f.step === activeStep + 1;
+    var color = flowColor(f.colorKey);
+    f.material.color.setHex(color);
+    f.material.emissive.setHex(color);
+    f.material.opacity = active ? 1 : (f.dashed ? 0.5 : 0.72);
+    f.material.emissiveIntensity = active ? 1.05 : 0.4;
+  });
+  badges.forEach(function(bsp, i){
+    var active = i === activeStep;
+    var s = active ? 0.64 : 0.5;
+    bsp.scale.set(s, s, 1);
+    bsp.material.opacity = active ? 1 : 0.88;
+  });
+  bandMeshes.forEach(function(band, i){
+    band.material.opacity =
+      STEP_LAYERS[activeStep].indexOf(i) >= 0 ? 0.72 : 0.46;
+  });
+}
 
-/* ---- interaction state ---- */
-var highlighted = {};
-window.__highlight3D = function(ids){
+/* ---------- apply layout (desktop / mobile share the same four layers) ---------- */
+function applyLayout(){
+  var xs = layout.xScale, sh = layout.shelves;
+  bandMeshes.forEach(function(band, i){
+    var b = layout.bands[i];
+    band.scale.set(layout.bandHalfW * 2 * xs, b.y1 - b.y0, 1);
+    band.position.set(0, (b.y0 + b.y1) / 2, -1.0);
+    var sp = layerLabels[i];
+    drawLayerLabel(sp, LAYERS[i], layout.narrow);
+    if(layout.narrow){
+      sp.scale.set(3.0, 0.55, 1);
+      sp.position.set(-3.3, b.y1 - 0.36, 0.6);
+    } else {
+      sp.scale.set(3.9, 0.59, 1);
+      sp.position.set(-7.0, b.y1 - 0.36, 0.6);
+    }
+  });
+  Object.keys(shelfMeshes).forEach(function(row){
+    var shelf = shelfMeshes[row];
+    shelf.scale.x = shelf.userData.width * xs;
+    shelf.position.set(0, sh[row] - 0.08, -0.1);
+  });
+  postMeshes.forEach(function(post){
+    post.scale.y = sh.mac - sh.sub;
+    post.position.set(post.userData.side * 4.55 * xs, (sh.mac + sh.sub) / 2, -0.62);
+  });
+  NODE_ORDER.forEach(function(id){
+    var g = nodeGroups[id], s = nodeScale(id);
+    g.position.set(nodeX(id), nodeY(id), 0);
+    g.scale.set(s, s, s);
+    var sp = nodeLabels[id];
+    drawNodeLabel(sp, id, layout.narrow);
+    sp.scale.set(layout.labelW / s, layout.labelH / s, 1);
+    sp.position.set(0, layout.labelY / s, 0.6 / s);
+  });
+  var bw = layout.narrow ? 2.5 : 3.3, bh = layout.narrow ? 2.85 : 2.6;
+  boundary.scale.set(bw, bh, 1.7);
+  boundary.position.set(nodeX("vault"), sh.sub + (layout.narrow ? 0.32 : 0.3), 0);
+  boundary.computeLineDistances();
+  boundaryLabel.scale.set(layout.narrow ? 1.65 : 1.85, layout.narrow ? 0.36 : 0.405, 1);
+  boundaryLabel.position.set(nodeX("vault") - 0.85 * xs,
+    sh.sub + (layout.narrow ? 0.32 : 0.3) + bh / 2 - 0.34, 0.7);
+  rebuildFlows();
+  target.y = layout.targetY;
+}
+
+/* ---------- interaction state ---------- */
+window.__highlight3D = function(ids, stepIdx){
   highlighted = {};
   ids.forEach(function(id){ highlighted[id] = true; });
+  if(typeof stepIdx === "number") activeStep = stepIdx;
+  refreshFlowState();
 };
 window.__select3D = function(id){ selectedId = id; };
 window.__setBranch3D = function(b){
-  ["le","twca"].forEach(function(id){
-    var g = nodeGroups[id];
-    var dim = (id !== b);
-    g.traverse(function(o){
-      if(o.isMesh && o.material && "transparent" in o.material){
-        if(o.userData._op == null) o.userData._op = (o.material.opacity == null ? 1 : o.material.opacity);
-        o.material.transparent = true;
-        o.material.opacity = dim ? 0.28 : o.userData._op;
-      }
-      if(o.isSprite) o.material.opacity = dim ? 0.45 : 1;
-    });
-  });
-  flows.forEach(function(f){
-    if(f.branch){
-      var dim = (f.branch !== b);
-      f.tube.material.opacity = dim ? 0.14 : f.baseOpacity;
-      f.dots.forEach(function(d){ d.visible = !dim; });
-    }
-  });
+  currentBranch = b;
+  nodeGroups.le.visible = b === "le";
+  nodeGroups.twca.visible = b === "twca";
+  refreshFlowState();
 };
-window.__setBranch3D("le");
 
-/* orbit controls (drag / pinch / wheel) */
+var lastNarrow = null;
+function resize(){
+  var w = stage.clientWidth, h = stage.clientHeight;
+  renderer.setSize(w, h);
+  camera.aspect = w / Math.max(h, 1);
+  camera.updateProjectionMatrix();
+  var narrow = camera.aspect < 0.95;
+  if(narrow !== lastNarrow){
+    lastNarrow = narrow;
+    layout = narrow ? LAYOUTS.mobile : LAYOUTS.desktop;
+    applyLayout();
+    resetCamera(true);
+  }
+}
+window.addEventListener("resize", resize);
+
+/* orbit controls: near-front view, limited swing so layers stay readable */
 var pointers = {}, downPos = null, moved = 0, pinchDist = 0, axisLock = null;
 var el = renderer.domElement;
 el.style.touchAction = "pan-y";
@@ -1160,9 +1401,10 @@ el.addEventListener("pointermove", function(e){
   if(ids.length === 2){
     var p1 = pointers[ids[0]], p2 = pointers[ids[1]];
     var d = Math.hypot(p1.x-p2.x, p1.y-p2.y);
-    if(pinchDist > 0) radiusT = Math.max(9, Math.min(30, radiusT * pinchDist / Math.max(d,1)));
+    if(pinchDist > 0) radiusT = radiusT * pinchDist / Math.max(d,1);
     pinchDist = d;
     moved += 10;
+    clampView();
     return;
   }
   moved += Math.abs(dx) + Math.abs(dy);
@@ -1174,8 +1416,9 @@ el.addEventListener("pointermove", function(e){
     }
     if(axisLock !== "x") return;
   }
-  thetaT -= dx * 0.0055;
-  phiT = Math.max(0.35, Math.min(1.35, phiT - dy * 0.004));
+  thetaT -= dx * 0.004;
+  phiT -= dy * 0.003;
+  clampView();
 });
 function endPointer(e){
   var wasClick = downPos && moved < 7 && Object.keys(pointers).length === 1;
@@ -1189,18 +1432,19 @@ el.addEventListener("pointercancel", endPointer);
 el.addEventListener("wheel", function(e){
   if(!e.ctrlKey && !e.metaKey) return; /* plain wheel scrolls the page */
   e.preventDefault();
-  radiusT = Math.max(9, Math.min(30, radiusT + e.deltaY * 0.02));
+  radiusT += e.deltaY * 0.02;
+  clampView();
 }, { passive:false });
 el.addEventListener("keydown", function(e){
   var handled = true;
-  if(e.key === "ArrowLeft") thetaT -= 0.22;
-  else if(e.key === "ArrowRight") thetaT += 0.22;
-  else if(e.key === "ArrowUp") phiT = Math.max(0.35, phiT - 0.12);
-  else if(e.key === "ArrowDown") phiT = Math.min(1.35, phiT + 0.12);
-  else if(e.key === "+" || e.key === "=") radiusT = Math.max(9, radiusT - 1.6);
-  else if(e.key === "-" || e.key === "_") radiusT = Math.min(30, radiusT + 1.6);
+  if(e.key === "ArrowLeft") thetaT -= 0.18;
+  else if(e.key === "ArrowRight") thetaT += 0.18;
+  else if(e.key === "ArrowUp") phiT -= 0.1;
+  else if(e.key === "ArrowDown") phiT += 0.1;
+  else if(e.key === "+" || e.key === "=") radiusT -= 1.6;
+  else if(e.key === "-" || e.key === "_") radiusT += 1.6;
   else handled = false;
-  if(handled) e.preventDefault();
+  if(handled){ clampView(); e.preventDefault(); }
 });
 
 var raycaster = new THREE.Raycaster();
@@ -1211,73 +1455,65 @@ function pickNode(e){
     -((e.clientY - rect.top) / rect.height) * 2 + 1
   );
   raycaster.setFromCamera(mouse, camera);
-  var hits = raycaster.intersectObjects(hitMeshes, false);
-  if(hits.length && hits[0].object.userData.nodeId){
-    selectNode(hits[0].object.userData.nodeId, true, true);
-    showNodePop(hits[0].object.userData.nodeId);
+  var hits = raycaster.intersectObjects(hitMeshes, false).filter(function(h){
+    var id = h.object.userData.nodeId;
+    return id && nodeGroups[id].visible;
+  });
+  if(hits.length){
+    var id = hits[0].object.userData.nodeId;
+    selectNode(id, true, true);
+    showNodePop(id);
   }
 }
 
 /* tool buttons */
 function resetView(){
-  thetaT = defaultTheta(); phiT = defaultPhi(); radiusT = defaultRadius();
   autoRot = false;
   document.getElementById("auto-rot").setAttribute("aria-pressed", "false");
+  resetCamera(false);
 }
 document.getElementById("reset-view").addEventListener("click", resetView);
-document.getElementById("rot-left").addEventListener("click", function(){ thetaT -= 0.45; });
-document.getElementById("rot-right").addEventListener("click", function(){ thetaT += 0.45; });
-document.getElementById("zoom-in").addEventListener("click", function(){ radiusT = Math.max(9, radiusT - 2.2); });
-document.getElementById("zoom-out").addEventListener("click", function(){ radiusT = Math.min(30, radiusT + 2.2); });
+document.getElementById("rot-left").addEventListener("click", function(){ thetaT -= 0.3; clampView(); });
+document.getElementById("rot-right").addEventListener("click", function(){ thetaT += 0.3; clampView(); });
+document.getElementById("zoom-in").addEventListener("click", function(){ radiusT -= 2.2; clampView(); });
+document.getElementById("zoom-out").addEventListener("click", function(){ radiusT += 2.2; clampView(); });
 var autoBtn = document.getElementById("auto-rot");
 autoBtn.addEventListener("click", function(){
   autoRot = !autoRot;
   autoBtn.setAttribute("aria-pressed", autoRot ? "true" : "false");
 });
 
-/* ---- render loop ---- */
+/* ---------- render loop: camera damping + step highlight only ---------- */
 resize();
-radius = radiusT = defaultRadius();
 applyCamera();
 showStep(initStep, false);
 selectNode(initNode || "mac", false, false);
-if(initNode && initNode === "twca") setBranch("twca");
-else if(initNode === "le") setBranch("le");
+if(initNode === "twca") setBranch("twca");
+else window.__setBranch3D(currentBranch);
 
 var clock = new THREE.Clock();
 var firstFrame = true;
 function tick(){
   requestAnimationFrame(tick);
   var t = clock.getElapsedTime();
-  if(autoRot && !reduced) thetaT += 0.0035;
+  if(autoRot && !reduced){
+    thetaT += 0.0028 * autoDir;
+    if(thetaT > 0.45) autoDir = -1;
+    if(thetaT < -0.45) autoDir = 1;
+    clampView();
+  }
   theta += (thetaT - theta) * 0.09;
   phi += (phiT - phi) * 0.09;
   radius += (radiusT - radius) * 0.09;
   applyCamera();
 
-  flows.forEach(function(f, fi){
-    f.dots.forEach(function(d, di){
-      if(!d.visible) return;
-      var u = reduced ? (di / Math.max(f.dots.length,1))
-                      : ((t * f.speed + di / Math.max(f.dots.length,1) + fi * 0.13) % 1);
-      d.position.copy(f.curve.getPoint(u));
-    });
-  });
-
   NODE_ORDER.forEach(function(id){
     var ring = rings[id];
     var active = highlighted[id] || id === selectedId;
-    var s = (active && !reduced) ? 1 + Math.sin(t * 4) * 0.07 : 1;
+    var s = (active && !reduced) ? 1 + Math.sin(t * 4) * 0.05 : 1;
     ring.scale.set(s, s, 1);
-    ring.material.emissiveIntensity = id === selectedId ? 1.5 : (highlighted[id] ? 1.1 : 0.45);
-    var g = nodeGroups[id];
-    if(g.userData.halo && !reduced) g.userData.halo.rotation.z = t * 0.7;
-    if(g.userData.wire && !reduced) g.userData.wire.rotation.y = t * 0.35;
-    if(g.userData.flame && !reduced){
-      var fs = 1 + Math.sin(t * 7) * 0.10;
-      g.userData.flame.scale.set(fs, 1 + Math.sin(t * 9) * 0.13, fs);
-    }
-    if(g.userData.dome) g.userData.dome.material.emissiveIntensity = reduced ? 0.95 : 0.75 + Math.sin(t * 3.2) * 0.45;
+    ring.material.emissiveIntensity =
+      id === selectedId ? 1.4 : (highlighted[id] ? 1.05 : 0.42);
   });
 
   renderer.render(scene, camera);
